@@ -1,8 +1,9 @@
+const PAL=['#d9704f','#d9a84e','#4f8a94','#e6c98a','#b85a3c'];
 const GEN=['Fantasy','Sci-Fi','Mystery','Romance','Literary','Historical','Horror','Non-fiction'];
 const STG=['Editing','Cover design','Proofreading'];
 const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hue=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return h};
-const seed=()=>({role:'writer',tab:{writer:'ms',publisher:'inbox'},pub:'p1',view:null,gf:'All',q:'',nid:10,
+const seed=()=>({role:'reader',tab:{writer:'ms',publisher:'inbox'},pub:'p1',view:null,gf:'All',q:'',nid:10,
  writer:{name:'Ada Okafor',bio:'Lagos-based novelist. Writes speculative fiction about water, maps and memory.'},
  mss:[{id:'m1',title:'The Salt Cartographer',genre:'Fantasy',synopsis:'When the tides begin redrawing the coastline overnight, a disgraced mapmaker must chart a city that refuses to stay put.',sample:'Chapter 1: The harbour had moved again. Tomas pressed his palm to the wet quay and counted the paces to where the lighthouse used to stand...',words:92000}],
  pubs:[{id:'p1',name:'Lantern Press',genres:['Fantasy','Sci-Fi'],rules:'Query with synopsis and first three chapters. Adult and YA speculative fiction, 70k–120k words. Replies within 6 weeks.',bio:'Independent house for imaginative fiction.'},
@@ -11,22 +12,22 @@ const seed=()=>({role:'writer',tab:{writer:'ms',publisher:'inbox'},pub:'p1',view
  subs:[],
  books:[{id:'b1',pubId:'p2',title:'Rain on the Ledger',author:'Chidi Eze',genre:'Historical',desc:'A bookkeeper in 1950s Calabar discovers the accounts of a trading house were written in two hands, and only one of them was honest.',price:12.99,stages:[2,2,2],published:true},
  {id:'b2',pubId:'p3',title:'The Last Ferry to Ikorodu',author:'Funmi Adeyemi',genre:'Mystery',desc:'Eleven passengers, one missing lifejacket, and a captain who swears the ferry never left the jetty.',price:9.5,stages:[2,2,2],published:true}]});
-let S;try{S=JSON.parse(localStorage.getItem('folio-v1'))}catch(x){}
+let S;try{S=JSON.parse(localStorage.getItem('folio-v2'))}catch(x){}
 if(!S||!S.pubs)S=seed();
-const save=()=>{try{localStorage.setItem('folio-v1',JSON.stringify(S))}catch(x){}};
+const save=()=>{try{localStorage.setItem('folio-v2',JSON.stringify(S))}catch(x){}};
 const $=id=>document.getElementById(id), v=id=>($(id)||{}).value||'';
 const pn=id=>(S.pubs.find(p=>p.id===id)||{}).name, ms=id=>S.mss.find(m=>m.id===id), sub=id=>S.subs.find(s=>s.id===id);
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
 const ST={submitted:['In review',''],changes:['Changes requested','wn'],rejected:['Declined','er'],accepted:['Accepted, awaiting offer','ok'],offered:['Offer sent','wn'],signed:['Contract agreed','ok'],withdrawn:['Offer declined','er']};
 const pill=s=>`<span class="pill ${ST[s][1]}">${ST[s][0]}</span>`;
-const cover=b=>{const h=hue(b.title);return `<div class="cover" style="background:linear-gradient(160deg,hsl(${h} 45% 32%),hsl(${(h+40)%360} 50% 20%))"><div class="t">${e(b.title)}</div><div class="a">${e(b.author)}</div></div>`};
-const go=(k,val)=>{if(k==='role'){S.role=val;S.view=null}else if(k==='tab')S.tab[S.role]=val;else S[k]=val;save();render()};
+const cover=b=>{const i=hue(b.title)%PAL.length;return `<div class="cover" style="background:${PAL[i]};color:${[1,3].includes(i)?'#46301f':'#fff6e4'}"><i></i><div class="t">${e(b.title)}</div><div class="a">${e(b.author)}</div></div>`};
+const go=(k,val)=>{if(k==='role'){S.role=val;S.view=null}else if(k==='tab')S.tab[S.role]=val;else S[k]=val;save();render(k==='gf')};
 const stateOf=(i,t)=>[`Not started`,`In progress`,`Done`][i];
 
-function render(){
- $('nav').innerHTML=[['writer','Writer'],['publisher','Publisher'],['reader','Bookstore']].map(([r,l])=>`<button class="tab ${S.role===r?'on':''}" onclick="go('role','${r}')">${l}</button>`).join('');
+function render(keep){
+ $('nav').innerHTML=[['reader','Bookstore'],['writer','For writers'],['publisher','For publishers']].map(([r,l])=>`<button class="tab ${S.role===r?'on':''}" onclick="go('role','${r}')">${l}</button>`).join('');
  $('app').innerHTML=({writer:wView,publisher:pView,reader:rView})[S.role]();
- window.scrollTo(0,0);
+ if(!keep)window.scrollTo(0,0);
 }
 const subnav=(items)=>`<div class="sub">${items.map(([k,l])=>`<button class="tab ${S.tab[S.role]===k?'on':''}" onclick="go('tab','${k}')">${l}</button>`).join('')}</div>`;
 
@@ -89,11 +90,16 @@ function publish(id){const b=S.books.find(x=>x.id===id),pr=+v('pr-'+id);if(!(pr>
  b.price=pr;b.desc=v('ds-'+id)||b.desc;b.published=true;save();toast('Published');render()}
 
 /* ---------- READER ---------- */
+function shelf(live){let z=7;const rnd=()=>(z=(z*9301+49297)%233280)/233280,rows=[[],[]];
+ for(let r=0;r<2;r++)for(let i=0;i<24;i++)rows[r].push({h:62+rnd()*38,w:16+rnd()*16,c:PAL[Math.floor(rnd()*PAL.length)]});
+ live.slice(0,8).forEach((b,i)=>{rows[i%2][3+Math.floor(i/2)*6]={h:94,w:30,c:PAL[hue(b.title)%PAL.length],b,i}});
+ return `<div class="shelf" id="shelf">${rows.map(row=>`<div class="row-s">${row.map(s=>s.b?`<div class="sp real ${s.i<4?'show':''}" tabindex="0" style="height:${s.h}%;width:${s.w}px;background:${s.c}" onclick="go('view','${s.b.id}')" onkeydown="if(event.key==='Enter')go('view','${s.b.id}')"><span class="tag">${e(s.b.title)}</span></div>`:`<div class="sp" style="height:${s.h}%;width:${s.w}px;background:${s.c}"></div>`).join('')}</div><div class="plank"></div>`).join('')}</div>`}
 function rView(){if(S.view)return rDetail(S.books.find(b=>b.id===S.view));
  const live=S.books.filter(b=>b.published),gs=['All',...new Set(live.map(b=>b.genre))],q=S.q.toLowerCase();
  const list=live.filter(b=>(S.gf==='All'||b.genre===S.gf)&&(b.title+b.author).toLowerCase().includes(q));
- return `<div class="hero"><h1>Books from independent houses</h1><p class="mu">Every title here went from manuscript to shelf through Folio.</p></div>
-<div class="row" style="margin-bottom:12px"><input style="flex:2 1 220px" placeholder="Search title or author" value="${e(S.q)}" oninput="S.q=this.value;save();rList(this)"><div class="chips" style="flex:3 1 300px">${gs.map(g=>`<button class="chip ${S.gf===g?'on':''}" onclick="go('gf','${g}')">${g}</button>`).join('')}</div></div><div id="lst">${rGrid(list)}</div>`}
+ return `<div class="hero"><h1>Books from independent houses, from first draft to shelf</h1><p>Every title here was written by an author, picked up by a publisher and made in the open on Folio. Hover a spine to meet the book.</p><button class="btn dk" onclick="document.getElementById('lst').scrollIntoView({behavior:'smooth'})">Browse the shelf</button><button class="btn" onclick="S.tab.writer='pubs';go('role','writer')">I’m a writer</button></div>${shelf(live)}
+<h2>On the shelf</h2><div class="row" style="margin-bottom:14px"><input style="flex:2 1 220px" placeholder="Search title or author" value="${e(S.q)}" oninput="S.q=this.value;save();rList()"><div class="chips" style="flex:3 1 300px">${gs.map(g=>`<button class="chip ${S.gf===g?'on':''}" onclick="go('gf','${g}')">${g}</button>`).join('')}</div></div><div id="lst">${rGrid(list)}</div>
+<div class="steps"><div class="card"><div class="n">01</div><h3>Writers submit</h3><p class="mu">Upload a manuscript and send it to publishers that take your genre.</p></div><div class="card"><div class="n">02</div><h3>Publishers decide</h3><p class="mu">Accept, request changes or decline, always with feedback. Then agree terms.</p></div><div class="card"><div class="n">03</div><h3>Books get made</h3><p class="mu">Editing, cover design and proofreading are visible until the book goes on sale.</p></div></div>`}
 const rGrid=l=>l.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${l.map(b=>`<div class="book" tabindex="0" onclick="go('view','${b.id}')" onkeydown="if(event.key==='Enter')go('view','${b.id}')">${cover(b)}<b>${e(b.title)}</b><div class="mu">${e(b.author)} · $${b.price.toFixed(2)}</div></div>`).join('')}</div>`:`<div class="card">No books match. Clear the search or pick another genre.</div>`;
 function rList(){const q=S.q.toLowerCase();$('lst').innerHTML=rGrid(S.books.filter(b=>b.published&&(S.gf==='All'||b.genre===S.gf)&&(b.title+b.author).toLowerCase().includes(q)))}
 function rDetail(b){return `<button class="btn" onclick="go('view',null)">Back to bookstore</button><div class="det" style="margin-top:16px">${cover(b)}<div><h1>${e(b.title)}</h1><p class="mu">by ${e(b.author)} · ${e(b.genre)} · Published by ${e(pn(b.pubId))}</p><p style="font-family:Newsreader,Georgia,serif;font-size:1.15rem;line-height:1.6;max-width:60ch">${e(b.desc)}</p><h2>$${b.price.toFixed(2)}</h2><button class="btn p" onclick="toast('Demo only: checkout arrives in v2')">Buy now</button></div></div>`}
